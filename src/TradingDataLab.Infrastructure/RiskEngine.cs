@@ -72,10 +72,11 @@ public sealed class RiskEngine(TradingDbContext db, IEnumerable<IRiskRule> rules
                     if (await db.RiskAlerts.AnyAsync(x => x.DeduplicationKey == key, token)) continue;
                     db.RiskAlerts.Add(new() { RuleType = rule.RuleType, RuleVersion = config.Version, AccountId = finding.AccountId, Severity = finding.Severity, Reason = finding.Reason, InputJson = JsonSerializer.Serialize(finding.Input), DeduplicationKey = key });
                     alertCount++;
+                    TradingTelemetry.RiskAlerts.Add(1, new("rule.type", rule.RuleType), new("severity", finding.Severity));
                 }
                 await db.SaveChangesAsync(token);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException) { logger.LogError(ex, "Risk rule {RuleType} failed; other rules continue", rule.RuleType); }
+            catch (Exception ex) when (ex is not OperationCanceledException) { TradingTelemetry.RiskRuleErrors.Add(1, new KeyValuePair<string, object?>("rule.type", rule.RuleType)); logger.LogError(ex, "Risk rule {RuleType} failed; other rules continue", rule.RuleType); }
         }
         return alertCount;
     }

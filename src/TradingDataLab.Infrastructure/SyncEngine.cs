@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -14,6 +15,9 @@ public sealed class SyncEngine(TradingDbContext db, TradingRepository repository
 
     public async Task ExecuteRunAsync(Guid runId, CancellationToken token)
     {
+        var started = Stopwatch.GetTimestamp();
+        using var activity = TradingTelemetry.ActivitySource.StartActivity("sync.run");
+        activity?.SetTag("sync.run.id", runId);
         var run = await db.SyncRuns.SingleAsync(x => x.Id == runId, token);
         run.Status = "Running";
         await db.SaveChangesAsync(token);
@@ -26,11 +30,14 @@ public sealed class SyncEngine(TradingDbContext db, TradingRepository repository
             run.RecordsProcessed = await RunEntityAsync(run.EntityKind, from, to, null, run.Id, checkpoint, true, token);
             run.Status = "Completed"; run.CompletedAt = DateTimeOffset.UtcNow;
             await db.SaveChangesAsync(token);
+            TradingTelemetry.SyncRecords.Add(run.RecordsProcessed, new("entity.kind", run.EntityKind), new("sync.mode", run.Mode));
+            TradingTelemetry.SyncDuration.Record(Stopwatch.GetElapsedTime(started).TotalSeconds, new KeyValuePair<string, object?>("entity.kind", run.EntityKind));
             await riskEngine.EvaluateAsync(token);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogError(ex, "Sync run {SyncRunId} failed for {EntityKind}", run.Id, run.EntityKind);
+            TradingTelemetry.SyncFailures.Add(1, new("entity.kind", run.EntityKind), new("sync.mode", run.Mode));
             run.Status = "Failed"; run.Error = ex.Message; run.CompletedAt = DateTimeOffset.UtcNow;
             await db.SaveChangesAsync(CancellationToken.None);
         }

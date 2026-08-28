@@ -43,11 +43,11 @@ public sealed class HttpTradingDataProvider(HttpClient httpClient, TradingProvid
             {
                 using var response = await httpClient.SendAsync(request, token);
                 if (response.StatusCode == HttpStatusCode.Unauthorized && attempt == 0) { _token = null; continue; }
-                if (IsTransient(response.StatusCode) && attempt < options.MaxRetries) { await DelayAsync(attempt, token); continue; }
+                if (IsTransient(response.StatusCode) && attempt < options.MaxRetries) { TradingTelemetry.ProviderRetries.Add(1, new KeyValuePair<string, object?>("reason", ((int)response.StatusCode).ToString())); await DelayAsync(attempt, token); continue; }
                 response.EnsureSuccessStatusCode();
                 return await response.Content.ReadFromJsonAsync<T>(token) ?? throw new ProviderException("Provider returned an empty body.", false);
             }
-            catch (HttpRequestException ex) when (attempt < options.MaxRetries) { await DelayAsync(attempt, token); if (attempt + 1 > options.MaxRetries) throw new ProviderException("Provider connection failed.", true, ex); }
+            catch (HttpRequestException ex) when (attempt < options.MaxRetries) { TradingTelemetry.ProviderRetries.Add(1, new KeyValuePair<string, object?>("reason", "connection")); await DelayAsync(attempt, token); if (attempt + 1 > options.MaxRetries) throw new ProviderException("Provider connection failed.", true, ex); }
         }
     }
 
@@ -72,4 +72,3 @@ internal sealed record SymbolDto(string Source, string ExternalId, string Descri
 internal sealed record OrderDto(string Source, string ExternalId, string AccountId, string Symbol, string Side, decimal Volume, decimal Price, string Status, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
 internal sealed record DealDto(string Source, string ExternalId, string AccountId, string OrderId, string Symbol, string Side, decimal Volume, decimal Price, decimal Profit, DateTimeOffset ExecutedAt, DateTimeOffset UpdatedAt);
 internal sealed record PositionDto(string Source, string ExternalId, string AccountId, string Symbol, decimal NetVolume, decimal AveragePrice, decimal UnrealizedProfit, DateTimeOffset UpdatedAt);
-

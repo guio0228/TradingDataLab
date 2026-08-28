@@ -1,0 +1,15 @@
+{
+  "title": "TradingDataLab Operations",
+  "uid": "trading-data-lab",
+  "schemaVersion": 39,
+  "refresh": "5s",
+  "panels": [
+    { "id": 1, "type": "stat", "title": "Synced records", "targets": [{ "expr": "sum(trading_sync_records_total)" }], "gridPos": { "x": 0, "y": 0, "w": 6, "h": 5 } },
+    { "id": 2, "type": "stat", "title": "Provider retries", "targets": [{ "expr": "sum(trading_provider_retries_total)" }], "gridPos": { "x": 6, "y": 0, "w": 6, "h": 5 } },
+    { "id": 3, "type": "stat", "title": "Reconciliation differences", "targets": [{ "expr": "sum(trading_reconciliation_differences_total)" }], "gridPos": { "x": 12, "y": 0, "w": 6, "h": 5 } },
+    { "id": 4, "type": "stat", "title": "Risk alerts", "targets": [{ "expr": "sum(trading_risk_alerts_total)" }], "gridPos": { "x": 18, "y": 0, "w": 6, "h": 5 } },
+    { "id": 5, "type": "timeseries", "title": "Sync failures", "targets": [{ "expr": "sum by (entity_kind) (rate(trading_sync_failures_total[5m]))" }], "gridPos": { "x": 0, "y": 5, "w": 12, "h": 8 } },
+    { "id": 6, "type": "timeseries", "title": "Sync duration p95", "targets": [{ "expr": "histogram_quantile(0.95, sum by (le, entity_kind) (rate(trading_sync_duration_seconds_bucket[5m])))" }], "gridPos": { "x": 12, "y": 5, "w": 12, "h": 8 } }
+  ]
+}
+

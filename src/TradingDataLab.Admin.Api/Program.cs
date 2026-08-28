@@ -1,12 +1,17 @@
 using Microsoft.EntityFrameworkCore;
+using Serilog;
+using Serilog.Formatting.Json;
 using TradingDataLab.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Host.UseSerilog((_, configuration) => configuration.Enrich.FromLogContext().WriteTo.Console(new JsonFormatter()));
 var connection = builder.Configuration.GetConnectionString("TradingDatabase") ?? throw new InvalidOperationException("Missing TradingDatabase connection string.");
 var providerOptions = builder.Configuration.GetSection(TradingProviderOptions.SectionName).Get<TradingProviderOptions>() ?? new();
-builder.Services.AddTradingPersistence(connection).AddTradingProvider(providerOptions);
+builder.Services.AddTradingPersistence(connection).AddTradingProvider(providerOptions).AddTradingObservability("TradingDataLab.Admin.Api");
 builder.Services.AddHealthChecks().AddCheck<PostgresHealthCheck>("postgresql", tags: ["ready"]);
 var app = builder.Build();
+app.UseSerilogRequestLogging();
+app.Use(async (context, next) => { using (app.Logger.BeginScope(new Dictionary<string, object> { ["CorrelationId"] = context.TraceIdentifier })) await next(); });
 
 app.MapPost("/sync/full", async (SyncRequest request, TradingDbContext db, CancellationToken token) =>
 {

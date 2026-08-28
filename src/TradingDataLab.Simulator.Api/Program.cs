@@ -1,11 +1,17 @@
 using System.Collections.Concurrent;
+using Serilog;
+using Serilog.Formatting.Json;
 using TradingDataLab.Domain;
+using TradingDataLab.Infrastructure;
 using TradingDataLab.Simulator.Api;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Host.UseSerilog((_, configuration) => configuration.Enrich.FromLogContext().WriteTo.Console(new JsonFormatter()));
+builder.Services.AddTradingObservability("TradingDataLab.Simulator.Api");
 builder.Services.AddSingleton<SimulatorStore>();
 builder.Services.AddSingleton<SessionStore>();
 var app = builder.Build();
+app.UseSerilogRequestLogging();
 
 app.Use(async (context, next) =>
 {
@@ -95,4 +101,3 @@ namespace TradingDataLab.Simulator.Api
         private static object Get(string summary) => new { get = new { summary, parameters = new[] { "updatedFrom", "updatedTo", "cursor", "pageSize" } } };
     }
 }
-

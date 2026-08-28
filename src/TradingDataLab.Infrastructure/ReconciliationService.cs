@@ -24,6 +24,7 @@ public sealed class ReconciliationService(TradingDbContext db, TradingRepository
                 _ => throw new ArgumentOutOfRangeException(nameof(run.EntityKind))
             };
             run.DifferenceCount = differences;
+            TradingTelemetry.ReconciliationDifferences.Add(differences, new KeyValuePair<string, object?>("entity.kind", run.EntityKind));
             run.Status = repair ? "Repaired" : "Completed";
             run.CompletedAt = DateTimeOffset.UtcNow;
             await db.SaveChangesAsync(token);
@@ -72,4 +73,3 @@ public sealed class ReconciliationService(TradingDbContext db, TradingRepository
 
     private static ReconciliationDifferenceRow Difference(Guid runId, string kind, string id, string? sourceHash, string? localHash) => new() { RunId = runId, Kind = kind, ExternalId = id, SourceHash = sourceHash, LocalHash = localHash };
 }
-
