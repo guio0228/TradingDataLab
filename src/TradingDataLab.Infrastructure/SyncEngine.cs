@@ -7,7 +7,7 @@ using TradingDataLab.Domain;
 
 namespace TradingDataLab.Infrastructure;
 
-public sealed class SyncEngine(TradingDbContext db, TradingRepository repository, ITradingDataProvider provider, ILogger<SyncEngine> logger)
+public sealed class SyncEngine(TradingDbContext db, TradingRepository repository, ITradingDataProvider provider, RiskEngine riskEngine, ILogger<SyncEngine> logger)
 {
     public static readonly string[] EntityKinds = ["accounts", "symbols", "orders", "deals", "positions"];
     private static readonly TimeSpan Overlap = TimeSpan.FromMinutes(5);
@@ -26,6 +26,7 @@ public sealed class SyncEngine(TradingDbContext db, TradingRepository repository
             run.RecordsProcessed = await RunEntityAsync(run.EntityKind, from, to, null, run.Id, checkpoint, true, token);
             run.Status = "Completed"; run.CompletedAt = DateTimeOffset.UtcNow;
             await db.SaveChangesAsync(token);
+            await riskEngine.EvaluateAsync(token);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -149,6 +150,10 @@ public static class TradingServicesRegistration
         services.AddHttpClient<ITradingDataProvider, HttpTradingDataProvider>(client => { client.BaseAddress = new Uri(options.BaseUrl); client.Timeout = TimeSpan.FromSeconds(5); });
         services.AddScoped<SyncEngine>();
         services.AddScoped<ReconciliationService>();
+        services.AddScoped<RiskEngine>();
+        services.AddSingleton<IRiskRule, LowMarginLevelRule>();
+        services.AddSingleton<IRiskRule, SymbolExposureRule>();
+        services.AddSingleton<IRiskRule, AbnormalTradeVolumeRule>();
         return services;
     }
 }

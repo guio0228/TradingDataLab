@@ -46,6 +46,13 @@ app.MapPost("/reconciliations/{id:guid}/repair", async (Guid id, TradingDbContex
     var changed = await db.ReconciliationRuns.Where(x => x.Id == id && x.Status == "Completed").ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "RepairPending"), token);
     return changed == 1 ? Results.Accepted($"/reconciliations/{id}", new { id, status = "RepairPending" }) : Results.Conflict(new { error = "run_must_be_completed" });
 });
+app.MapGet("/risk/alerts", async (string? accountId, TradingDbContext db, CancellationToken token) =>
+{
+    var query = db.RiskAlerts.AsNoTracking().OrderByDescending(x => x.CreatedAt).AsQueryable();
+    if (!string.IsNullOrWhiteSpace(accountId)) query = query.Where(x => x.AccountId == accountId);
+    return Results.Ok(await query.Take(200).ToListAsync(token));
+});
+app.MapPost("/risk/evaluate", async (RiskEngine engine, CancellationToken token) => Results.Ok(new { alertsCreated = await engine.EvaluateAsync(token) }));
 app.MapHealthChecks("/health/live", new() { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new() { Predicate = check => check.Tags.Contains("ready") });
 app.Run();
