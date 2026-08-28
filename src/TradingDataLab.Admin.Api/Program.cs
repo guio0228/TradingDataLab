@@ -1,7 +1,38 @@
+using Microsoft.EntityFrameworkCore;
+using TradingDataLab.Infrastructure;
+
 var builder = WebApplication.CreateBuilder(args);
+var connection = builder.Configuration.GetConnectionString("TradingDatabase") ?? throw new InvalidOperationException("Missing TradingDatabase connection string.");
+var providerOptions = builder.Configuration.GetSection(TradingProviderOptions.SectionName).Get<TradingProviderOptions>() ?? new();
+builder.Services.AddTradingPersistence(connection).AddTradingProvider(providerOptions);
+builder.Services.AddHealthChecks().AddCheck<PostgresHealthCheck>("postgresql", tags: ["ready"]);
 var app = builder.Build();
-app.MapGet("/", () => Results.Ok(new { service = "TradingDataLab.Admin.Api", status = "ready" }));
+
+app.MapPost("/sync/full", async (SyncRequest request, TradingDbContext db, CancellationToken token) =>
+{
+    if (!SyncEngine.EntityKinds.Contains(request.EntityKind)) return Results.BadRequest(new { error = "unsupported_entity", allowed = SyncEngine.EntityKinds });
+    var run = new SyncRunRow { Mode = "Full", EntityKind = request.EntityKind, Scope = request.Scope ?? "all", FromTime = request.FromTime, ToTime = request.ToTime };
+    db.SyncRuns.Add(run); await db.SaveChangesAsync(token); return Results.Accepted($"/sync/runs/{run.Id}", new { run.Id, run.Status });
+});
+app.MapPost("/sync/incremental", async (IncrementalRequest request, TradingDbContext db, CancellationToken token) =>
+{
+    if (!SyncEngine.EntityKinds.Contains(request.EntityKind)) return Results.BadRequest(new { error = "unsupported_entity", allowed = SyncEngine.EntityKinds });
+    var run = new SyncRunRow { Mode = "Incremental", EntityKind = request.EntityKind, Scope = request.Scope ?? "all" };
+    db.SyncRuns.Add(run); await db.SaveChangesAsync(token); return Results.Accepted($"/sync/runs/{run.Id}", new { run.Id, run.Status });
+});
+app.MapPost("/sync/backfills", async (BackfillRequest request, TradingDbContext db, CancellationToken token) =>
+{
+    if (!SyncEngine.EntityKinds.Contains(request.EntityKind) || request.FromTime >= request.ToTime) return Results.BadRequest(new { error = "invalid_backfill" });
+    var job = new BackfillJobRow { EntityKind = request.EntityKind, Scope = request.Scope ?? "all", FromTime = request.FromTime, ToTime = request.ToTime };
+    db.BackfillJobs.Add(job); await db.SaveChangesAsync(token); return Results.Accepted($"/sync/backfills/{job.Id}", new { job.Id, job.Status });
+});
+app.MapGet("/sync/runs/{id:guid}", async (Guid id, TradingDbContext db, CancellationToken token) => await db.SyncRuns.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, token) is { } run ? Results.Ok(run) : Results.NotFound());
+app.MapGet("/sync/backfills/{id:guid}", async (Guid id, TradingDbContext db, CancellationToken token) => await db.BackfillJobs.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, token) is { } job ? Results.Ok(job) : Results.NotFound());
+app.MapHealthChecks("/health/live", new() { Predicate = _ => false });
+app.MapHealthChecks("/health/ready", new() { Predicate = check => check.Tags.Contains("ready") });
 app.Run();
 
+public sealed record SyncRequest(string EntityKind, DateTimeOffset? FromTime, DateTimeOffset? ToTime, string? Scope);
+public sealed record IncrementalRequest(string EntityKind, string? Scope);
+public sealed record BackfillRequest(string EntityKind, DateTimeOffset FromTime, DateTimeOffset ToTime, string? Scope);
 public partial class Program;
-

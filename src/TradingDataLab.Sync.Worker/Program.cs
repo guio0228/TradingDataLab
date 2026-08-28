@@ -1,18 +1,12 @@
+using TradingDataLab.Infrastructure;
+
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddHostedService<HeartbeatWorker>();
+var connection = builder.Configuration.GetConnectionString("TradingDatabase") ?? throw new InvalidOperationException("Missing TradingDatabase connection string.");
+var providerOptions = builder.Configuration.GetSection(TradingProviderOptions.SectionName).Get<TradingProviderOptions>() ?? new();
+builder.Services.AddTradingPersistence(connection).AddTradingProvider(providerOptions);
+builder.Services.AddHostedService<DurableJobWorker>();
+builder.Services.AddHealthChecks().AddCheck<PostgresHealthCheck>("postgresql", tags: ["ready"]);
 var app = builder.Build();
-app.MapGet("/health/live", () => Results.Ok(new { status = "Healthy" }));
+app.MapHealthChecks("/health/live", new() { Predicate = _ => false });
+app.MapHealthChecks("/health/ready", new() { Predicate = check => check.Tags.Contains("ready") });
 app.Run();
-
-internal sealed class HeartbeatWorker(ILogger<HeartbeatWorker> logger) : BackgroundService
-{
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            logger.LogDebug("Worker heartbeat at {Timestamp}", DateTimeOffset.UtcNow);
-            await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken);
-        }
-    }
-}
-
