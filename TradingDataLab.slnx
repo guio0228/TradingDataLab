@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TradingDataLab.Domain/TradingDataLab.Domain.csproj" />
+    <Project Path="src/TradingDataLab.Infrastructure/TradingDataLab.Infrastructure.csproj" />
+    <Project Path="src/TradingDataLab.Simulator.Api/TradingDataLab.Simulator.Api.csproj" />
+    <Project Path="src/TradingDataLab.Admin.Api/TradingDataLab.Admin.Api.csproj" />
+    <Project Path="src/TradingDataLab.Sync.Worker/TradingDataLab.Sync.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TradingDataLab.Tests/TradingDataLab.Tests.csproj" />
+  </Folder>
+</Solution>
+

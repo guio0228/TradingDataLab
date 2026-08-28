@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="../TradingDataLab.Domain/TradingDataLab.Domain.csproj" />
+  </ItemGroup>
+</Project>
+
