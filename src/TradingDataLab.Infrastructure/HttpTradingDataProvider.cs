@@ -11,6 +11,7 @@ public sealed class TradingProviderOptions
     public string BaseUrl { get; set; } = "http://localhost:5101";
     public string ApiKey { get; set; } = "demo-api-key";
     public int MaxRetries { get; set; } = 3;
+    public string Kind { get; set; } = "Http";
 }
 
 public sealed class HttpTradingDataProvider(HttpClient httpClient, TradingProviderOptions options) : ITradingDataProvider

@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.24)
+project(TradingDataNative LANGUAGES CXX)
+add_library(TradingDataNative SHARED TradingDataNative.cpp)
+target_compile_features(TradingDataNative PRIVATE cxx_std_20)
+target_compile_definitions(TradingDataNative PRIVATE TRADING_DATA_NATIVE_EXPORTS)
+

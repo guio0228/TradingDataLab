@@ -154,7 +154,8 @@ public static class TradingServicesRegistration
     public static IServiceCollection AddTradingProvider(this IServiceCollection services, TradingProviderOptions options)
     {
         services.AddSingleton(options);
-        services.AddHttpClient<ITradingDataProvider, HttpTradingDataProvider>(client => { client.BaseAddress = new Uri(options.BaseUrl); client.Timeout = TimeSpan.FromSeconds(5); });
+        if (options.Kind.Equals("Native", StringComparison.OrdinalIgnoreCase)) services.AddSingleton<ITradingDataProvider, NativeTradingDataProvider>();
+        else services.AddHttpClient<ITradingDataProvider, HttpTradingDataProvider>(client => { client.BaseAddress = new Uri(options.BaseUrl); client.Timeout = TimeSpan.FromSeconds(5); });
         services.AddScoped<SyncEngine>();
         services.AddScoped<ReconciliationService>();
         services.AddScoped<RiskEngine>();
