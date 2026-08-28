@@ -11,7 +11,7 @@ docker compose ps
 - Admin API：<http://localhost:5102>
 - Worker health：<http://localhost:5103/health/ready>
 - Prometheus：<http://localhost:9090>
-- Grafana：<http://localhost:3000>（admin/admin）
+- Grafana：<http://localhost:3001>（admin/admin）
 
 Serilog 將 JSON log 寫到 stdout；欄位包含 request/correlation 資訊，Docker 以 `docker compose logs` 查詢。OpenTelemetry 將 ASP.NET Core、HTTP client、自訂 sync/risk traces 與 metrics 送往 Collector，Prometheus 再 scrape metrics。
 
@@ -31,4 +31,3 @@ sc.exe start TradingDataLabSync
 2. 以 correlation ID / sync run ID 搜尋 JSON log。
 3. 在 Grafana 檢查 retry、failure、duration 與 checkpoint lag。
 4. 查 sync run 的 error 與 reconciliation report，再決定 retry 或 repair。
-
