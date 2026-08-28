@@ -111,6 +111,14 @@ public sealed class DurableJobWorker(IServiceScopeFactory scopeFactory, ILogger<
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TradingDbContext>();
         var engine = scope.ServiceProvider.GetRequiredService<SyncEngine>();
+        var reconciliation = scope.ServiceProvider.GetRequiredService<ReconciliationService>();
+        var reconciliationRun = await db.ReconciliationRuns.Where(x => x.Status == "Pending" || x.Status == "RepairPending").OrderBy(x => x.CreatedAt).FirstOrDefaultAsync(token);
+        if (reconciliationRun is not null)
+        {
+            var requestedStatus = reconciliationRun.Status;
+            var claimed = await db.ReconciliationRuns.Where(x => x.Id == reconciliationRun.Id && x.Status == requestedStatus).ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "Claimed"), token);
+            if (claimed == 1) { await reconciliation.ExecuteAsync(reconciliationRun.Id, requestedStatus == "RepairPending", token); return true; }
+        }
         var run = await db.SyncRuns.Where(x => x.Status == "Pending").OrderBy(x => x.StartedAt).FirstOrDefaultAsync(token);
         if (run is not null)
         {
@@ -140,6 +148,7 @@ public static class TradingServicesRegistration
         services.AddSingleton(options);
         services.AddHttpClient<ITradingDataProvider, HttpTradingDataProvider>(client => { client.BaseAddress = new Uri(options.BaseUrl); client.Timeout = TimeSpan.FromSeconds(5); });
         services.AddScoped<SyncEngine>();
+        services.AddScoped<ReconciliationService>();
         return services;
     }
 }
